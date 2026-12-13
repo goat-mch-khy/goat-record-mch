@@ -1530,33 +1530,58 @@ function doPull() {
   var totalNew = 0, errors = [], cfgIdx = 0;
 
   // ── Fetch rows — server filters by MW name when not Supervisor ───────
-  function fetchChunk(sheetName, offset, onDone) {
+  // One page from Apps Script. Supervisors filter by facility on the server,
+  // everyone else by midwife name; big sheets come back in pages.
+  function fetchChunk(sheetName, start, onDone) {
     var mwParam = (user.role !== 'Supervisor' && mwNorm)
       ? '&mw=' + encodeURIComponent(user.name.trim()) : '';
+    var hcParam = (user.role === 'Supervisor' && user.facility)
+      ? '&hc=' + encodeURIComponent(user.facility.trim()) : '';
     var url = EP
       + '?action=getData'
       + '&sheet=' + encodeURIComponent(sheetName)
+      + hcParam
       + mwParam
+      + '&start=' + start
+      + '&pagesize=300'
       + '&_t='    + Date.now();
 
     var xhr = new XMLHttpRequest();
     xhr.open('GET', url, true);
-    xhr.timeout = 45000;
+    xhr.timeout = 60000;
     xhr.onload = function() {
       try {
         var d = JSON.parse(xhr.responseText);
         if (d && d.status === 'ok' && Array.isArray(d.data)) {
-          onDone(null, d.data, d.total || 0);
+          onDone(null, d.data, d.matched || d.total || 0, (typeof d.next === 'number') ? d.next : -1);
         } else {
-          onDone(new Error(d && d.message ? d.message : 'Bad response from Apps Script'), [], 0);
+          onDone(new Error(d && d.message ? d.message : 'Bad response from Apps Script'), [], 0, -1);
         }
       } catch(e) {
-        onDone(new Error('Parse error: ' + e.message), [], 0);
+        onDone(new Error('Parse error: ' + e.message), [], 0, -1);
       }
     };
-    xhr.onerror   = function() { onDone(new Error('Network error'), [], 0); };
-    xhr.ontimeout = function() { onDone(new Error('Timeout after 45s — check connection'), [], 0); };
+    xhr.onerror   = function() { onDone(new Error('Network error'), [], 0, -1); };
+    xhr.ontimeout = function() { onDone(new Error('Timeout after 60s — check connection'), [], 0, -1); };
     xhr.send();
+  }
+
+  // Fetch every page of one sheet, then hand all rows over together
+  function fetchAll(sheetName, done) {
+    var all = [], start = 0, tries = 0;
+    (function step() {
+      fetchChunk(sheetName, start, function(err, rows, matched, next) {
+        if (err) {
+          if (tries < 2) { tries++; setTimeout(step, 1500); return; }   // retry a failed page twice
+          done(err, []); return;
+        }
+        tries = 0;
+        all = all.concat(rows);
+        if (pstat) pstat.textContent = 'Fetching ' + sheetName + ' (' + all.length + (matched ? ' of ' + matched : '') + ')...';
+        if (next >= 0) { start = next; setTimeout(step, 100); }
+        else done(null, all);
+      });
+    })();
   }
 
 
@@ -1573,7 +1598,7 @@ function doPull() {
     addLog('[Pull] Fetching ' + cfg.sheet + '...');
 
     // Fetch by facility
-    fetchChunk(cfg.sheet, 0, function(err, rows, total) {
+    fetchAll(cfg.sheet, function(err, rows) {
       if (err) {
         addLog('[Pull] ' + cfg.sheet + ' error: ' + err.message);
         errors.push(cfg.sheet + ': ' + err.message);
@@ -1581,7 +1606,7 @@ function doPull() {
         cfgIdx++; setTimeout(processSheet, 300); return;
       }
 
-      addLog('[Pull] ' + cfg.sheet + ': ' + rows.length + ' rows from facility filter');
+      addLog('[Pull] ' + cfg.sheet + ': ' + rows.length + ' rows fetched from server');
 
       // Filter rows client-side: facility match OR own MW name
       (function() {
