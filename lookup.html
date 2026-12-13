@@ -360,7 +360,7 @@ function buildNarrative(p, data) {
   if (pnRecs.length) {
     var pn = 'There are <strong>' + pnRecs.length + ' postnatal visit(s)</strong>';
     var delivType = pnRecs[0]['Delivery type'] || pnRecs[0]['Type of delivery'] || '';
-    var delivDate = pnRecs[0]['Date of delivery'] || pnRecs[0]['Date Of Delivery'] || '';
+    var delivDate = pnRecs[0]['Date of delivery'] || pnRecs[0]['Date Of Delivery'] || pnRecs[0]['Date Od Delivery'] || '';
     if (delivType) pn += ', delivery type: <strong>' + delivType + '</strong>';
     if (delivDate) pn += ' on <strong>' + fmtDate(delivDate) + '</strong>';
     pn += '.';

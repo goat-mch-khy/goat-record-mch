@@ -341,11 +341,11 @@ select[multiple]{height:auto;min-height:80px}
   <div class="g2"><div class="fg"><label>RRIS</label><input type="text" id="pn-rris" data-k="RRIS"></div><div class="fg"><label>MHR NO</label><input type="text" id="pn-mhr" data-k="MHR NO"></div></div>
   <div class="g2"><div class="fg"><label>Refugee</label><select id="pn-ref" data-k="Refugee/NotRefugee"><option value="">Select...</option><option>Refugee</option><option>Non-refugee</option><option>IDP</option></select></div><div class="fg"><label>Status</label><select id="pn-st" data-k="Status"><option value="">Select...</option><option>Active</option><option>Inactive</option><option>Transferred out</option></select></div></div>
   <div class="sh">Delivery</div>
-  <div class="g2"><div class="fg"><label>Date of delivery</label><input type="date" id="pn-deliv" data-k="Date Of Delivery"></div><div class="fg"><label>Place</label><select id="pn-place" data-k="Place Delivery"><option value="">Select...</option><option>Health facility</option><option>Home</option><option>Other</option></select></div></div>
+  <div class="g2"><div class="fg"><label>Date of delivery</label><input type="date" id="pn-deliv" data-k="Date Od Delivery"></div><div class="fg"><label>Place</label><select id="pn-place" data-k="Place Delivery"><option value="">Select...</option><option>Health facility</option><option>Home</option><option>Other</option></select></div></div>
   <div class="g2"><div class="fg"><label>Type</label><select id="pn-type" data-k="Type Delivery"><option value="">Select...</option><option>NVD</option><option>C-section</option><option>Instrumental</option><option>Other</option></select></div><div class="fg"><label>Delivered by</label><select id="pn-by" data-k="delivered by whom"><option value="">Select...</option><option>Midwife</option><option>Doctor</option><option>TBA</option><option>Other</option></select></div></div>
   <div class="g2"><div class="fg"><label>Twin</label><select id="pn-twin" data-k="Twin pregnancy Y/N"><option value="">Select...</option><option>Yes</option><option>No</option></select></div><div class="fg"><label>MUAC (mm)</label><input type="number" id="pn-muac" data-k="MUAC" oninput="showMUAC('pn-muac','pn-muacbar')"><div class="muac-bar" id="pn-muacbar"></div></div></div>
   <div class="g2"><div class="fg"><label>Sex 1st baby</label><select id="pn-sex1" data-k="Sex 1st baby"><option value="">Select...</option><option>Female</option><option>Male</option></select></div><div class="fg"><label>Weight 1st (kg)</label><input type="number" id="pn-wt1" data-k="wt 1st baby" step="0.01"></div></div>
-  <div class="g2"><div class="fg"><label>Sex 2nd baby</label><select id="pn-sex2" data-k="Sex 2nd baby"><option value="">Select...</option><option>Female</option><option>Male</option></select></div><div class="fg"><label>Weight 2nd (kg)</label><input type="number" id="pn-wt2" data-k="wt 2nd baby" step="0.01"></div></div>
+  <div class="g2"><div class="fg"><label>Sex 2nd baby</label><select id="pn-sex2" data-k="sexy 2nd baby"><option value="">Select...</option><option>Female</option><option>Male</option></select></div><div class="fg"><label>Weight 2nd (kg)</label><input type="number" id="pn-wt2" data-k="wt 2nd baby" step="0.01"></div></div>
   <div class="fg"><label>Complications</label><input type="text" id="pn-comp" data-k="complications"></div>
   <div class="sh">Additional</div>
   <div class="g2"><div class="fg"><label>STIs</label><select id="pn-sti" data-k="STIs"><option value="">Select...</option><option>No</option><option>Yes - treated</option><option>Yes - referred</option></select></div><div class="fg"><label>Disability</label><select id="pn-dis" data-k="Disability"><option value="">Select...</option><option>No</option><option>Visual</option><option>Hearing</option><option>Physical</option><option>Cognitive</option><option>Multiple</option></select></div></div>
@@ -374,7 +374,7 @@ select[multiple]{height:auto;min-height:80px}
   <div class="sh">Visit</div>
   <div class="g2"><div class="fg"><label>Date *</label><input type="date" id="fp-date" data-k="Date Of Registration"></div><div class="fg"><label>New / Follow Up</label><select id="fp-case" data-k="New Case/Follow Up"><option value="">Select...</option><option>New Case</option><option>Follow Up</option></select></div></div>
   <div class="g2"><div class="fg"><label>Served HC *</label><select id="fp-shc" data-k="Served HC"></select></div><div class="fg"><label>Original HC</label><select id="fp-ohc" data-k="Original HC"></select></div></div>
-  <div class="fg"><label>MW Name</label><input type="text" id="fp-mw" data-k="MW Name"></div>
+  <div class="fg"><label>MW Name</label><input type="text" id="fp-mw" data-k="MW name"></div>
   <div class="sh">Patient</div>
   <div class="fg"><label>Client name *</label><input type="text" id="fp-name" data-k="Client name"></div>
   <div class="g2"><div class="fg"><label>Phone</label><input type="tel" id="fp-phone" data-k="Contact Number"></div><div class="fg"><label>DOB</label><input type="date" id="fp-dob" data-k="DOB"></div></div>
@@ -736,7 +736,7 @@ function renderHome() {
   var mwData = {}, mwDisp = {};
   function addMW(arr, key) {
     arr.forEach(function(r) {
-      var mw = (r['MW Name']||r['Name Of midwife']||'').trim();
+      var mw = (r['MW Name']||r['MW name']||r['Name Of midwife']||'').trim();
       if (!mw) return;
       var k  = mw.toLowerCase();
       if (!mwData[k]) mwData[k] = { an:0, pn:0, fp:0, rpt:0, hrp:0, def:0 };
@@ -1231,7 +1231,7 @@ function buildAppts() {
       var nxt=(r[cfg.nxtF]||'').trim().slice(0,10); if(!nxt||nxt.length<10) return;
       var lv=latestVisit[pid]||''; if(lv>=nxt&&Math.floor((new Date(lv)-new Date(nxt))/86400000)<=14) return;
       var status; if(cs==='Defaulter') status='defaulter'; else if(nxt<today) status='late'; else if(nxt===today) status='today'; else status='upcoming';
-      appts.push({s:cfg.s,pid:pid,name:r[cfg.nameF]||'—',phone:r['Contact Number']||r['Contact No']||'',hc:r['Served HC']||'',mw:r['MW Name']||'—',nxt:nxt,last:(r['Date Of Registration']||'').slice(0,10),risk:(anRec&&anRec['RISK SCORE'])||'',cs:cs,status:status,defCallDate:(anRec&&anRec['Defaulter Call Date'])||'',defCalls:(anRec&&anRec['Defaulter Call Attempts'])||''});
+      appts.push({s:cfg.s,pid:pid,name:r[cfg.nameF]||'—',phone:r['Contact Number']||r['Contact No']||'',hc:r['Served HC']||'',mw:r['MW Name']||r['MW name']||'—',nxt:nxt,last:(r['Date Of Registration']||'').slice(0,10),risk:(anRec&&anRec['RISK SCORE'])||'',cs:cs,status:status,defCallDate:(anRec&&anRec['Defaulter Call Date'])||'',defCalls:(anRec&&anRec['Defaulter Call Attempts'])||''});
     });
   });
   return appts;
@@ -1829,7 +1829,7 @@ document.addEventListener('DOMContentLoaded', function(){
   } else if(hasData){
     // Has records but no user — recover from first record
     var firstRec=DB.an[0]||DB.pn[0]||DB.fp[0]||DB.rpt[0];
-    var mwName=firstRec&&(firstRec['MW Name']||firstRec['Name Of midwife'])||'';
+    var mwName=firstRec&&(firstRec['MW Name']||firstRec['MW name']||firstRec['Name Of midwife'])||'';
     var hcName=firstRec&&firstRec['Served HC']||'';
     if(mwName&&hcName){
       setUser({name:mwName,role:'Midwife',facility:hcName});
