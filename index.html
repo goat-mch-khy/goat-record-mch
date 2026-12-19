@@ -1535,13 +1535,16 @@ function doPull() {
   function fetchChunk(sheetName, start, onDone) {
     var mwParam = (user.role !== 'Supervisor' && mwNorm)
       ? '&mw=' + encodeURIComponent(user.name.trim()) : '';
-    var hcParam = (user.role === 'Supervisor' && user.facility)
+    var hcParam = user.facility
       ? '&hc=' + encodeURIComponent(user.facility.trim()) : '';
+    // Midwives: their facility OR their own name (own records at other facilities)
+    var orParam = (hcParam && mwParam) ? '&or=1' : '';
     var url = EP
       + '?action=getData'
       + '&sheet=' + encodeURIComponent(sheetName)
       + hcParam
       + mwParam
+      + orParam
       + '&start=' + start
       + '&pagesize=300'
       + '&_t='    + Date.now();
