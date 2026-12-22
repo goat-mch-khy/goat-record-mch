@@ -810,28 +810,46 @@ function upsertPt(pid, rec, sheet) {
   DB.pts[pid] = ex;
 }
 
-// ── DEDUP UPSERT ───────────────────────────────────────────────────────────
+// ── FACILITY-NAME KEY: ignore case, quote marks and extra spaces ───────────
+function facKey(x) {
+  return String(x||'').replace(/["\u201C\u201D\u2018\u2019'`]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
+}
+function rowHash(o) {
+  var str = JSON.stringify(o), h = 5381;
+  for (var i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36);
+}
+
+// ── DEDUP UPSERT (hash lookup, not a scan of every stored row) ─────────────
+var IDX = {};
+function buildIdx(s, idF, dateF, hcF) {
+  var ix = { v:{}, f:{} };
+  DB[s].forEach(function(r) {
+    if (r.visit_id) ix.v[r.visit_id] = 1;
+    var pid = (r.lady_id || r[idF] || '');
+    if (pid) ix.f[pid + '|' + normDate(r[dateF]||'') + '|' + facKey(r[hcF])] = 1;
+  });
+  IDX[s] = ix;
+}
 function upsertRow(row, sheet, hcF, idF, dateF) {
   var s      = sheet === 'REPORTING' ? 'rpt' : sheet.toLowerCase();
   var pid    = (row[idF]   || '').trim();
   var rawDate= normDate(row[dateF] || '');
-  var rawHC  = (row[hcF]  || '').trim().toLowerCase();
   if (rawDate) row[dateF] = rawDate;
 
-  var vid = row['visit_id'] || (sheet + '-' + pid + '-' + rawDate);
-  var fp  = pid + '|' + rawDate + '|' + rawHC;
+  // Rows with no ID get a content-based id, so different people are never merged
+  var vid = row['visit_id'] || (pid ? (sheet + '-' + pid + '-' + rawDate) : (sheet + '-noid-' + rowHash(row)));
+  var fp  = pid ? (pid + '|' + rawDate + '|' + facKey(row[hcF])) : '';
 
-  var arr = DB[s];
-  for (var i = 0; i < arr.length; i++) {
-    var r = arr[i];
-    if (r.visit_id === vid) return false;
-    var rfp = (r.lady_id||r[idF]||'') + '|' + normDate(r[dateF]||'') + '|' + (r[hcF]||'').toLowerCase();
-    if (rfp === fp) return false;
-  }
+  if (!IDX[s]) buildIdx(s, idF, dateF, hcF);
+  var ix = IDX[s];
+  if (ix.v[vid]) return false;
+  if (fp && ix.f[fp]) return false;
 
   var ts = (function(d){ if(!d) return Date.now(); var p=d.split('-'); return p.length===3?new Date(+p[0],+p[1]-1,+p[2]).getTime():Date.now(); })(rawDate);
   var rec = Object.assign({}, row, { visit_id:vid, lady_id:pid, sheet:sheet.toUpperCase(), ts:ts, _synced:true, _pulled:true });
   DB[s].unshift(rec);
+  ix.v[vid] = 1; if (fp) ix.f[fp] = 1;
   upsertPt(pid, rec, s);
   return true;
 }
@@ -1088,7 +1106,7 @@ function saveRec(s, sheetName) {
   var dup = DB[s].find(function(r){
     return (r.lady_id||r[idKey]||'').trim() === id
       && normDate(r['Date Of Registration']||'') === dateNorm
-      && (r['Served HC']||'').toLowerCase() === hc.toLowerCase();
+      && facKey(r['Served HC']) === facKey(hc);
   });
   if (dup) { notify('Duplicate — visit already exists', 'err'); return; }
 
@@ -1525,7 +1543,7 @@ function doPull() {
     { sheet:'REPORTING', local:'rpt', idF:'National ID', dateF:'Date Of Registration', hcF:'Served HC' },
   ];
 
-  var facNorm  = (user.facility || '').toLowerCase().trim();
+  var facNorm  = facKey(user.facility);
   var mwNorm   = (user.name     || '').toLowerCase().replace(/\s+/g, ' ').trim();
   var totalNew = 0, errors = [], cfgIdx = 0;
 
@@ -1600,6 +1618,7 @@ function doPull() {
     if (pstat) pstat.textContent = 'Fetching ' + cfg.sheet + ' from Apps Script...';
     addLog('[Pull] Fetching ' + cfg.sheet + '...');
 
+    IDX = {};   // rebuild de-dup index from current local data
     // Fetch by facility
     fetchAll(cfg.sheet, function(err, rows) {
       if (err) {
@@ -1614,7 +1633,7 @@ function doPull() {
       // Filter rows client-side: facility match OR own MW name
       (function() {
         var combined = rows.filter(function(row) {
-          var hc = (row[cfg.hcF] || '').trim().toLowerCase();
+          var hc = facKey(row[cfg.hcF]);
           if (hc === facNorm) return true;
           for (var ci = 0; ci < MW_COLS.length; ci++) {
             var mw = (row[MW_COLS[ci]] || '').toLowerCase().replace(/\s+/g,' ').trim();
@@ -1786,7 +1805,7 @@ function importXLSX(file){
     try{
       var wb=XLSX.read(new Uint8Array(e.target.result),{type:'array',cellDates:true,dateNF:'yyyy-mm-dd'});
       var cfgs=[{name:'AN',idF:'National ID',dateF:'Date Of Registration',hcF:'Served HC'},{name:'PN',idF:'ID client',dateF:'Date Of Registration',hcF:'Served HC'},{name:'FP',idF:'National ID',dateF:'Date Of Registration',hcF:'Served HC'},{name:'REPORTING',idF:'National ID',dateF:'Date Of Registration',hcF:'Served HC'}];
-      var added=0;
+      var added=0; IDX={};
       cfgs.forEach(function(cfg){
         var ws=wb.Sheets[cfg.name]; if(!ws) return;
         var rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:false,dateNF:'yyyy-mm-dd',defval:''});

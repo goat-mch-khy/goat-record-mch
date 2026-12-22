@@ -1,5 +1,5 @@
 // GOAT MCH v4 — Service Worker
-var CACHE = 'goat-mch-v4-r11';
+var CACHE = 'goat-mch-v4-r12';
 var FILES = [
   './', './index.html', './manifest.json',
   'https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css',
